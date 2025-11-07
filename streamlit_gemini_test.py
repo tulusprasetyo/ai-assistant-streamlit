@@ -51,10 +51,36 @@ if not api_present:
 
 # --- Configure client ---
 try:
-    genai.configure(api_key=os.environ["GEMINI_API_KEY"])
-    model = genai.GenerativeModel(model_name)
+    api_key = os.environ.get("GEMINI_API_KEY")
+    if not api_key:
+        st.error("❌ GEMINI_API_KEY tidak ditemukan di environment variables.")
+        st.info("Di Streamlit Cloud: tambahkan di Settings → Secrets")
+        st.info("Di lokal: gunakan `$env:GEMINI_API_KEY = 'YOUR_KEY'`")
+        st.stop()
+    
+    genai.configure(api_key=api_key)
+    try:
+        model = genai.GenerativeModel(model_name)
+        # Test koneksi dengan request sederhana
+        _test = model.generate_content("hi")
+        st.sidebar.success("✅ API Gemini terhubung!")
+    except Exception as e:
+        error_msg = str(e)
+        st.error(f"❌ Gagal inisialisasi Gemini: {error_msg}")
+        
+        if "API_KEY_INVALID" in error_msg:
+            st.warning("API key tidak valid. Periksa:")
+            st.info("1. Key benar dan tidak kadaluarsa")
+            st.info("2. Generative Language API sudah diaktifkan")
+            st.info("3. Billing aktif di Google Cloud Console")
+        elif "quota" in error_msg.lower():
+            st.warning("Kuota API habis. Periksa penggunaan di Google Cloud Console")
+        elif "permission" in error_msg.lower():
+            st.warning("Izin ditolak. Periksa pembatasan API di Google Cloud Console")
+        
+        st.stop()
 except Exception as e:
-    st.error(format_error(e))
+    st.error(f"❌ Error tidak terduga: {e}")
     st.stop()
 
 # --- Guide ---
